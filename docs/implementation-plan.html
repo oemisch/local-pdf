@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local PDF implementation plan</title>
+  <style>
+    :root { color-scheme: light dark; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { max-width: 980px; margin: 48px auto; padding: 0 28px 80px; line-height: 1.5; }
+    h1, h2 { letter-spacing: -.025em; }
+    .promise { font-size: 1.2rem; max-width: 760px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .card { border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 14px; padding: 18px; }
+    .card h3 { margin-top: 0; }
+    .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0; }
+    .node { border: 1px solid color-mix(in srgb, currentColor 24%, transparent); border-radius: 10px; padding: 10px 14px; }
+    .arrow { opacity: .55; }
+    li { margin: .45rem 0; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .status { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: .82rem; background: #167d7330; }
+  </style>
+</head>
+<body>
+  <h1>Local PDF</h1>
+  <p class="promise">Private native macOS and iOS utilities that reduce camera-scan PDFs without uploading them. Both keep the source untouched and create a clearly named compressed copy.</p>
+
+  <h2>Architecture</h2>
+  <div class="flow" aria-label="architecture flow">
+    <span class="node">Finder Quick Action</span><span class="arrow">→</span>
+    <span class="node">local-pdf CLI</span><span class="arrow">→</span>
+    <span class="node">LocalPDFCore</span><span class="arrow">→</span>
+    <span class="node">[Compressed].pdf</span>
+  </div>
+  <div class="flow" aria-label="app architecture flow">
+    <span class="node">Menu bar + window</span><span class="arrow">→</span>
+    <span class="node">CompressionStore</span><span class="arrow">→</span>
+    <span class="node">LocalPDFCore</span>
+  </div>
+  <div class="flow" aria-label="iOS architecture flow">
+    <span class="node">Files Action / iOS app / Shortcut</span><span class="arrow">→</span>
+    <span class="node">MobileCompressionService</span><span class="arrow">→</span>
+    <span class="node">LocalPDFCore</span><span class="arrow">→</span>
+    <span class="node">System Save picker</span>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h3>LocalPDFCore</h3>
+      <p>Pure local PDF raster/downsample pipeline, preset definitions, collision-safe output naming, structured results and errors.</p>
+    </section>
+    <section class="card">
+      <h3>Native app</h3>
+      <p>SwiftUI window for drag/drop and file selection, menu-bar actions, persistent default preset, results, reveal-in-Finder, and Quick Action status.</p>
+    </section>
+    <section class="card">
+      <h3>Agent interface</h3>
+      <p><code>local-pdf compress</code> supports human-readable and JSON output with stable exit codes, making it callable from shell agents and MCP wrappers.</p>
+    </section>
+    <section class="card">
+      <h3>Finder integration</h3>
+      <p>An installable Quick Action accepts selected PDF files, invokes the bundled local CLI, and posts a macOS notification when finished.</p>
+    </section>
+    <section class="card">
+      <h3>iOS companion</h3>
+      <p>A SwiftUI app imports PDFs from Files, shows preset and progress state, compresses in private temporary storage, and exports through the system document picker.</p>
+    </section>
+    <section class="card">
+      <h3>Files + Shortcuts</h3>
+      <p>An Action extension exposes “Compress with Local PDF” in Files → Share. A narrow <code>Compress PDF</code> App Intent accepts and returns <code>IntentFile</code> for Shortcuts and agent workflows.</p>
+    </section>
+  </div>
+
+  <h2>Product decisions</h2>
+  <ul>
+    <li>Balanced is the default: PDFKit image optimization tuned for readable forms and camera scans while preserving searchable text and document structure.</li>
+    <li>High Quality is gentler; Smallest uses a predictable 96 DPI raster fallback for strict upload limits.</li>
+    <li>The source file is never overwritten. Name collisions produce numbered sibling copies.</li>
+    <li>No network entitlement, analytics, account, or cloud dependency.</li>
+    <li>Only Smallest rasterizes. It can flatten text layers, links, forms, annotations, and signatures; the UI says so before processing.</li>
+    <li>If recompression cannot make a PDF smaller, no misleading output copy is kept.</li>
+  </ul>
+
+  <h2>Execution checklist</h2>
+  <ol>
+    <li><span class="status">complete</span> Scaffold the Swift package, app bundle staging, resources, and tests.</li>
+    <li><span class="status">complete</span> Implement compression, naming, CLI JSON contract, and scan fixtures.</li>
+    <li><span class="status">complete</span> Implement menu-bar/window UI and the narrow AppKit file-panel/reveal bridge.</li>
+    <li><span class="status">complete</span> Package the Finder Quick Action and install/uninstall flow.</li>
+    <li><span class="status">complete</span> Integrate the generated app icon at every macOS size.</li>
+    <li><span class="status">complete</span> Run unit, CLI, bundle, signing, launch, and end-to-end compression checks.</li>
+    <li><span class="status">complete</span> Make LocalPDFCore portable to iOS without changing the existing Mac behavior.</li>
+    <li><span class="status">complete</span> Build the iOS app, Files Action extension, and App Intent through a generated Xcode project.</li>
+    <li><span class="status">complete</span> Verify iOS builds, app launch and UI, the system Files picker, extension packaging, and intent metadata in Simulator.</li>
+  </ol>
+</body>
+</html>
